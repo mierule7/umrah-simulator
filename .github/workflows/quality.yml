@@ -1,15 +1,13 @@
-name: CI
+name: Code Quality
 on:
-  workflow_call:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -19,5 +17,3 @@ jobs:
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
         with: { gradle-version: '9.6.0' }
       - run: gradle lintDebug assembleDebug
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: debug-apk, path: app/build/outputs/apk/debug/*.apk, retention-days: 14 }
