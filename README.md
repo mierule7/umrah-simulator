@@ -1,23 +1,9 @@
 # Umrah Simulator
+Step-by-step Umrah practice app. For learning only; content needs review by a qualified ustaz.
 
-A step-by-step Umrah practice app for people who do not speak Arabic: ihram, tawaf, sa’i and tahallul, with 2D animation, counters and prayers with meanings.
+## Workflow
+1. Create a branch, change, push, open a pull request.
+2. Merge only when CI passes. Test the `debug-apk` artifact.
+3. Release: `git tag v0.2.0` then `git push origin v0.2.0`.
 
-> For learning only, mainly following the Shafi’i school. Content still needs review by a qualified ustaz.
-
-## Folders
-- `www/index.html`: the whole simulator (open it in any browser)
-- `android/`: minimal WebView wrapper for the test APK
-- `build-apk.sh`: builds a test APK on Ubuntu or WSL
-
-## Build
-    sudo apt install aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 default-jdk-headless
-    ./build-apk.sh
-
-This is a test build, not a Play Store build.
-
-## Next
-- [ ] Ustaz review
-- [ ] App icon
-- [ ] Saved progress and Back button support
-- [ ] More languages and audio
-- [ ] Store builds for Android and iOS
+The web app is `www/index.html`; the Android wrapper is `app/`.

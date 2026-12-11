@@ -1,6 +1,8 @@
 build/
+.gradle/
+local.properties
 *.apk
-*.idsig
+*.aab
 *.jks
 *.keystore
-node_modules/
+*.b64

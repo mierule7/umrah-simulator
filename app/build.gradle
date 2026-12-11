@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+def ks = System.getenv('KEYSTORE_FILE')
+android {
+  namespace 'my.umrah'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'io.github.mierule7.umrah'
+    minSdk 24
+    targetSdk 36
+    versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+    versionName(System.getenv('VERSION_NAME') ?: '0.1-dev')
+  }
+  sourceSets { main { assets.srcDirs = ['../www'] } }
+  signingConfigs {
+    if (ks) release {
+      storeFile file(ks)
+      storePassword System.getenv('KEYSTORE_PASSWORD')
+      keyAlias System.getenv('KEY_ALIAS')
+      keyPassword System.getenv('KEY_PASSWORD')
+    }
+  }
+  buildTypes { release { if (ks) signingConfig signingConfigs.release } }
+  lint { abortOnError true }
+}
