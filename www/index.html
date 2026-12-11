@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Umrah practice simulator</title>
+<meta name="claude:search" content="A step-by-step Umrah practice simulator for people who do not speak Arabic. Tap through ihram, tawaf, sa’i and tahallul, with round counters, simple diagrams and prayers with meanings.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f5;--ink:#14231f;--card:#fff;--green:#0f6b52;--gold:#b8892b;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1a17;--ink:#e6efec;--card:#172723;--green:#52c2a0;--gold:#e0b458;--on:#06201a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1a17;--ink:#e6efec;--card:#172723;--green:#52c2a0;--gold:#e0b458;--on:#06201a}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}
+h1{font-size:1.3rem;margin:.3rem 0}h2{color:var(--green);margin:.8rem 0 .3rem}
+progress{width:100%;accent-color:var(--green)}
+.du{background:var(--card);border-left:4px solid var(--gold);padding:.7rem 1rem;margin:.7rem 0}
+.ar{font-size:1.5rem;line-height:2;text-align:right;margin:0}
+svg{width:100%;max-height:260px}
+button{font:inherit;padding:.7rem 1rem;border-radius:8px;border:2px solid var(--green);background:var(--green);color:var(--on)}
+button.alt{background:none;color:var(--green)}button:disabled{opacity:.4}
+nav{display:flex;justify-content:space-between;margin-top:1.2rem}
+</style></head><body><main>
+<h1>Umrah practice simulator</h1>
+<progress id="p" max="6"></progress>
+<div id="v" aria-live="polite"></div>
+<nav><button class="alt" id="b">Back</button><button id="n">Next step</button></nav>
+<p><small>For learning only, mainly following the Shafi’i school. Please confirm rulings with your guide or ustaz.</small></p>
+</main><script>
+const du=(a,t,m)=>`<div class="du"><p class="ar" lang="ar" dir="rtl">${a}</p><b>${t}</b><br>${m}</div>`;
+const S=[
+['Get ready for ihram','<p>Do this before you pass the miqat (the boundary point). If flying, change before boarding or on the plane.</p><ul><li>Bathe and make wudu.</li><li>Men: wear two unstitched white cloths, with footwear that leaves the ankles uncovered.</li><li>Women: wear normal modest clothing. Do not cover the face or wear gloves.</li></ul>'],
+['Make your intention at the miqat','<p>Say your intention, then repeat the talbiyah until you begin tawaf.</p>'+du('لَبَّيْكَ اللَّهُمَّ عُمْرَةً','Labbaykallahumma ‘umratan','Here I am, O Allah, for Umrah.')+du('لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ','Labbaykallahumma labbayk, labbayka la sharika laka labbayk, innal-hamda wan-ni‘mata laka wal-mulk, la sharika lak','Here I am, O Allah. You have no partner. All praise, blessing and rule belong to You.')+'<p><b>Now avoid:</b> perfume, cutting hair or nails, marital relations, marriage contracts and hunting. Men also avoid stitched clothes and head covering.</p>'],
+['Tawaf: 7 rounds','<p>Be in wudu. Start at the Black Stone line with the Kaabah on your <b>left</b>. Raise your right hand towards it and say “Bismillahi Allahu akbar” each round. Do not push to touch it.</p>','t'],
+['After tawaf','<ul><li>Pray 2 rak‘ah, behind Maqam Ibrahim if there is space, or anywhere in the mosque.</li><li>Drink Zamzam water and make your own du‘a.</li><li>Go to Safa.</li></ul>'],
+['Sa’i: 7 trips','<p>Safa to Marwah counts as 1. Marwah back to Safa counts as 2. You finish at Marwah. Men jog lightly between the green lights. Make any du‘a, in your own language too.</p>'+du('إِنَّ الصَّفَا وَالْمَرْوَةَ مِنْ شَعَائِرِ اللَّهِ','Innas-safa wal-marwata min sha‘a’irillah','Safa and Marwah are among the signs of Allah. (Recited when first approaching Safa.)'),'s'],
+['Tahallul: cut your hair','<p>Men: shaving is best, or trim the hair. Women: trim about a fingertip’s length. In the Shafi’i school the minimum is three strands.</p>'],
+['Your Umrah is complete','<p>The ihram restrictions are now lifted. Practise again until the order feels familiar: ihram, tawaf, sa’i, tahallul.</p>']];
+let i=0,c={t:0,s:0},raf=0;
+const man='<g id="me"><circle cy="-9" r="6" fill="var(--gold)"/><path d="M-8 12Q0-12 8 12z" fill="var(--card)" stroke="var(--gold)" stroke-width="2"/></g>';
+function place(k,f){let x,y;if(k=='t'){const a=Math.PI/4-f*2*Math.PI;x=120+80*Math.cos(a);y=110+80*Math.sin(a)}else{x=c.s%2?200-160*f:40+160*f;y=36}
+y-=Math.abs(Math.sin(f*60))*3;document.getElementById('me').setAttribute('transform',`translate(${x} ${y})`)}
+function walk(k){const start=performance.now();document.getElementById('c').disabled=true;document.getElementById('r').disabled=true;
+const step=now=>{const f=Math.min((now-start)/4000,1);place(k,f);if(f<1)raf=requestAnimationFrame(step);else{c[k]++;draw()}};raf=requestAnimationFrame(step)}
+const $=id=>document.getElementById(id);
+function pic(k){const n=c[k];
+if(k=='t'){return `<svg viewBox="0 0 240 220" role="img" aria-label="Walk anticlockwise around the Kaabah"><circle cx="120" cy="110" r="80" fill="none" stroke="var(--green)" stroke-width="3" stroke-dasharray="8 7"/><rect x="90" y="80" width="60" height="60" fill="#111" stroke="var(--gold)" stroke-width="3"/><line x1="150" y1="140" x2="190" y2="180" stroke="var(--gold)" stroke-width="4"/><text x="150" y="205" fill="currentColor" font-size="12">Start: Black Stone</text><path d="M200 100l-9 18h18z" transform="translate(0 -12)" fill="var(--green)"/><text x="120" y="16" text-anchor="middle" fill="currentColor" font-size="13">Anticlockwise</text>${man}</svg>`}
+return `<svg viewBox="0 0 240 90" role="img" aria-label="You are at ${n%2?'Marwah':'Safa'}"><line x1="40" y1="40" x2="200" y2="40" stroke="var(--green)" stroke-width="5"/><path d="M90 28v24M150 28v24" stroke="#2bd66f" stroke-width="5"/>${man}<g fill="currentColor" font-size="14" text-anchor="middle"><text x="40" y="76">Safa</text><text x="200" y="76">Marwah</text></g></svg>`}
+function draw(){cancelAnimationFrame(raf);const [h,body,k]=S[i];let x='<h2>'+h+'</h2>'+body;
+if(k){const n=c[k],w=k=='t'?'round':'trip';x+=pic(k)+`<p><b>${n} of 7 ${w}s done.</b> ${n<7?(k=='s'?'Walk to '+(n%2?'Safa':'Marwah')+'.':'Walk round '+(n+1)+'.'):'Well done. Go to the next step.'}</p><button id="c" ${n>6?'disabled':''}>Walk one ${w}</button> <button class="alt" id="r">Restart count</button>`;
+if(k=='t')x+='<p>Between the Yemeni Corner and the Black Stone, recite:</p>'+du('رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ','Rabbana atina fid-dunya hasanah wa fil-akhirati hasanah wa qina ‘adhaban-nar','Our Lord, give us good in this world and in the Hereafter, and protect us from the Fire.')+'<p>Unsure how many rounds? Count the lower number.</p>'}
+$('v').innerHTML=x;$('p').value=i;$('b').disabled=!i;
+$('n').textContent=i==6?'Start again':'Next step';$('n').disabled=!!k&&c[k]<7;
+if(k){place(k,0);if(k=='s'&&c.s==7)place(k,0);$('c').onclick=()=>walk(k);$('r').onclick=()=>{c[k]=0;draw()}}}
+$('b').onclick=()=>{i--;draw()};
+$('n').onclick=()=>{if(i==6){i=0;c={t:0,s:0}}else i++;draw();scrollTo(0,0)};
+draw();
+</script></body></html>
