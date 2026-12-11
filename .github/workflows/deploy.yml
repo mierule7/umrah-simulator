@@ -1,0 +1,36 @@
+name: Manual Deploy
+run-name: ${{ inputs.environment }} - Build ${{ inputs.build_id || 'latest' }}
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        required: true
+        options: [dev, uat, prod]
+      build_id:
+        description: Build ID (blank = latest successful build)
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    concurrency: { group: 'deploy-${{ inputs.environment }}', cancel-in-progress: false }
+    steps:
+      - name: Publish the chosen build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ inputs.environment }}
+          INPUT_ID: ${{ inputs.build_id }}
+        run: |
+          read -r ID RUN SHA <<< "$(gh run list --workflow build.yml --branch main --status success --limit 100 --json number,databaseId,headSha \
+            --jq "[.[] | select(\"$INPUT_ID\" == \"\" or (.number|tostring) == \"$INPUT_ID\")][0] | \"\(.number) \(.databaseId) \(.headSha)\"")"
+          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "Build not found"; exit 1; }
+          gh run download "$RUN" --name app --dir dist
+          FLAG=--prerelease
+          if [ "$TARGET" = prod ]; then FLAG=--latest; fi
+          gh release create "$TARGET-build$ID" dist/* --target "$SHA" $FLAG --title "$TARGET - Build $ID" --generate-notes
