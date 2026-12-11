@@ -14,7 +14,7 @@ public class Main extends Activity {
   protected void onCreate(Bundle state) {
     super.onCreate(state);
     WebView web = new WebView(this);
-    web.getSettings().setJavaScriptEnabled(true);
+    web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setAllowFileAccess(false);
     web.getSettings().setAllowContentAccess(false);
     web.loadUrl("file:///android_asset/index.html");
