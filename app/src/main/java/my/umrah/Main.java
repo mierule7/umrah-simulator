@@ -4,20 +4,39 @@ import android.app.Activity;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.IOException;
 import android.widget.FrameLayout;
 import android.view.WindowInsets;
 
-/** Shows the bundled simulator. The app requests no permissions, including internet. */
+/** Shows the bundled simulator. Internet is used only for login and progress. */
 public class Main extends Activity {
   @Override
   protected void onCreate(Bundle state) {
     super.onCreate(state);
     WebView web = new WebView(this);
-    web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
+    web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setAllowFileAccess(false);
     web.getSettings().setAllowContentAccess(false);
-    web.loadUrl("file:///android_asset/index.html");
+    web.getSettings().setDomStorageEnabled(true);
+    CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+    web.setWebViewClient(new WebViewClient() {
+      // Serve the bundled page as https://localhost, an origin Neon Auth can trust.
+      @Override
+      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
+        if (!"localhost".equals(request.getUrl().getHost())) return null;
+        try {
+          return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
+        } catch (IOException e) {
+          return null;
+        }
+      }
+    });
+    web.loadUrl("https://localhost/index.html");
 
     FrameLayout root = new FrameLayout(this);
     root.addView(web);
