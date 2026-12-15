@@ -17,19 +17,20 @@ progress{width:100%;accent-color:var(--green)}
 svg{width:100%;max-height:260px}
 button{font:inherit;padding:.7rem 1rem;border-radius:8px;border:2px solid var(--green);background:var(--green);color:var(--on)}
 button.alt{background:none;color:var(--green)}button:disabled{opacity:.4}
-input{font:inherit;padding:.5rem;margin:.2rem 0;max-width:100%}
+header{display:flex;justify-content:space-between;align-items:center;gap:.5rem}header span{display:flex;gap:.4rem;flex-shrink:0}header button{padding:.4rem .7rem;font-size:.9rem}
+#acc{margin:.5rem 0}input{font:inherit;box-sizing:border-box;width:100%;padding:.55rem;margin:.25rem 0;border:1px solid var(--green);border-radius:6px;background:var(--bg);color:var(--ink)}
 nav{display:flex;justify-content:space-between;margin-top:1.2rem}
 </style></head><body><main>
-<button class="alt" id="l" style="float:right"></button>
-<h1 id="title"></h1>
-<progress id="p" max="6"></progress>
-<div id="v" aria-live="polite"></div>
-<nav><button class="alt" id="b"></button><button id="n"></button></nav>
+<header><h1 id="title"></h1><span><button class="alt" id="a" hidden></button> <button class="alt" id="l"></button></span></header>
 <div id="acc" class="du" hidden>
 <div id="out"><input id="em" type="email" autocomplete="username"> <input id="pw" type="password" autocomplete="current-password"><br>
 <button id="in"></button> <button class="alt" id="up"></button></div>
 <div id="on" hidden><span id="who"></span> <button class="alt" id="bye"></button></div>
 <small id="msg" role="status"></small></div>
+
+<progress id="p" max="6"></progress>
+<div id="v" aria-live="polite"></div>
+<nav><button class="alt" id="b"></button><button id="n"></button></nav>
 <p><small id="note"></small></p>
 </main><script>
 const AR=['لَبَّيْكَ اللَّهُمَّ عُمْرَةً', 'لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ', 'إِنَّ الصَّفَا وَالْمَرْوَةَ مِنْ شَعَائِرِ اللَّهِ', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ'];
@@ -83,17 +84,17 @@ draw();
 // Public addresses from the Neon console. Never put a connection string or password here.
 const AUTH_URL='https://ep-tiny-queen-bit6o1cx.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth';
 const DATA_URL='https://ep-tiny-queen-bit6o1cx.apirest.c-5.ap-southeast-1.aws.neon.tech/neondb/rest/v1';
-const W={ms:['E-mel','Kata laluan (min. 8)','Log masuk','Daftar','Log keluar','Gagal. Semak e-mel, kata laluan dan internet.','Kemajuan tidak disimpan.'],
-en:['Email','Password (min. 8)','Log in','Register','Log out','Failed. Check email, password and internet.','Progress was not saved.']};
+const W={ms:['E-mel','Kata laluan (min. 8)','Log masuk','Daftar','Log keluar','Gagal. Semak e-mel, kata laluan dan internet.','Kemajuan tidak disimpan.','Akaun'],
+en:['Email','Password (min. 8)','Log in','Register','Log out','Failed. Check email, password and internet.','Progress was not saved.','Account']};
 let jwt='',user=null,last='';
 async function auth(path,body){const r=await fetch(AUTH_URL+path,{credentials:'include',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r}
 async function data(q,opt={}){const r=await fetch(DATA_URL+q,{...opt,headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json',...opt.headers}});if(!r.ok)throw new Error(r.status);return r}
-function labels(){const w=W[lang];$('em').placeholder=w[0];$('pw').placeholder=w[1];$('in').textContent=w[2];$('up').textContent=w[3];$('bye').textContent=w[4];$('out').hidden=!!user;$('on').hidden=!user;$('who').textContent=user?user.email:''}
+function labels(){const w=W[lang];$('em').placeholder=w[0];$('pw').placeholder=w[1];$('in').textContent=w[2];$('up').textContent=w[3];$('bye').textContent=w[4];$('out').hidden=!!user;$('on').hidden=!user;$('who').textContent=user?user.email:'';$('a').textContent=user?'👤 '+user.email.split('@')[0]:w[7]}
 async function refresh(){const r=await auth('/get-session'),s=await r.json();user=s&&s.user;jwt=r.headers.get('set-auth-jwt')||'';return user}
 async function load(){if(!await refresh())return;const [p]=await (await data('/progress?select=step,tawaf,saie')).json();if(p){i=p.step;c={t:p.tawaf,s:p.saie}}last=[i,c.t,c.s]+'';draw()}
 async function save(){const now=[i,c.t,c.s]+'';if(!user||now==last)return;last=now;try{await refresh();await data('/progress?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({step:i,tawaf:c.t,saie:c.s})})}catch(e){last='';$('msg').textContent=W[lang][6]}}
-async function enter(path){const email=$('em').value.trim(),password=$('pw').value;$('msg').textContent='';try{await auth(path,{email,password,name:email.split('@')[0]});$('pw').value='';await load();labels()}catch(e){$('msg').textContent=W[lang][5]}}
-if(AUTH_URL&&DATA_URL){$('acc').hidden=false;
+async function enter(path){const email=$('em').value.trim(),password=$('pw').value;$('msg').textContent='';try{await auth(path,{email,password,name:email.split('@')[0]});$('pw').value='';await load();labels();$('acc').hidden=true}catch(e){$('msg').textContent=W[lang][5]}}
+if(AUTH_URL&&DATA_URL){$('a').hidden=false;$('a').onclick=()=>{$('acc').hidden=!$('acc').hidden};
 $('in').onclick=()=>enter('/sign-in/email');$('up').onclick=()=>enter('/sign-up/email');
 $('bye').onclick=async()=>{try{await auth('/sign-out',{})}catch(e){$('msg').textContent=W[lang][5];return}user=null;jwt='';i=0;c={t:0,s:0};draw()};
 const base=draw;draw=()=>{base();labels();save()};
