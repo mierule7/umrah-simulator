@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ms"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://*.neon.tech">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://*.neon.tech">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Umrah practice simulator</title>
 <meta name="claude:search" content="A step-by-step Umrah practice simulator for people who do not speak Arabic. Tap through ihram, tawaf, sa’i and tahallul, with round counters, simple diagrams and prayers with meanings.">
@@ -25,14 +25,16 @@ nav{display:flex;justify-content:space-between;margin-top:1.2rem}
 <div id="acc" class="du" hidden>
 <div id="out"><input id="em" type="email" autocomplete="username"> <input id="pw" type="password" autocomplete="current-password"><br>
 <button id="in"></button> <button class="alt" id="up"></button></div>
-<div id="on" hidden><span id="who"></span> <button class="alt" id="bye"></button></div>
+<div id="on" hidden><span id="who"></span> <button class="alt" id="bye"></button><br><button class="alt" id="dp"></button> <button class="alt" id="rq" hidden></button></div>
+<small><a id="pv" href="#"></a></small><br>
 <small id="msg" role="status"></small></div>
 
 <progress id="p" max="6"></progress>
 <div id="v" aria-live="polite"></div>
 <nav><button class="alt" id="b"></button><button id="n"></button></nav>
 <p><small id="note"></small></p>
-</main><script>
+</main><script src="config.js"></script>
+<script>
 const AR=['لَبَّيْكَ اللَّهُمَّ عُمْرَةً', 'لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ', 'إِنَّ الصَّفَا وَالْمَرْوَةَ مِنْ شَعَائِرِ اللَّهِ', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ'];
 const du=(a,t,m)=>`<div class="du"><p class="ar" lang="ar" dir="rtl">${AR[a]}</p><b>${t}</b><br>${m}</div>`;
 const D1='Labbaykallahumma ‘umratan',D2='Labbaykallahumma labbayk, labbayka la sharika laka labbayk, innal-hamda wan-ni‘mata laka wal-mulk, la sharika lak',D3='Innas-safa wal-marwata min sha‘a’irillah',D4='Rabbana atina fid-dunya hasanah wa fil-akhirati hasanah wa qina ‘adhaban-nar';
@@ -81,20 +83,23 @@ $('b').onclick=()=>{i--;draw()};
 $('n').onclick=()=>{if(i==6){i=0;c={t:0,s:0}}else i++;draw();scrollTo(0,0)};
 draw();
 
-// Public addresses from the Neon console. Never put a connection string or password here.
-const AUTH_URL='https://ep-tiny-queen-bit6o1cx.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth';
-const DATA_URL='https://ep-tiny-queen-bit6o1cx.apirest.c-5.ap-southeast-1.aws.neon.tech/neondb/rest/v1';
-const W={ms:['E-mel','Kata laluan (min. 8)','Log masuk','Daftar','Log keluar','Gagal. Semak e-mel, kata laluan dan internet.','Kemajuan tidak disimpan.','Akaun'],
-en:['Email','Password (min. 8)','Log in','Register','Log out','Failed. Check email, password and internet.','Progress was not saved.','Account']};
-let jwt='',user=null,last='';
+// Addresses live in config.js. Never put a connection string or password anywhere.
+const CFG=typeof window!=='undefined'&&window.APP_CONFIG||{};
+const AUTH_URL=CFG.auth||'',DATA_URL=CFG.data||'',CONTACT=CFG.contact||'',PRIVACY=CFG.privacy||'';
+const W={ms:['E-mel','Kata laluan (min. 8)','Log masuk','Daftar','Log keluar','Gagal. Semak e-mel, kata laluan dan internet.','Kemajuan tidak disimpan.','Akaun','Padam kemajuan saya','Tekan sekali lagi untuk padam','Minta padam akaun','Dasar privasi','Kemajuan telah dipadam.'],
+en:['Email','Password (min. 8)','Log in','Register','Log out','Failed. Check email, password and internet.','Progress was not saved.','Account','Delete my progress','Tap again to delete','Request account deletion','Privacy policy','Your progress was deleted.']};
+let jwt='',user=null,last='',pend=false;
 async function auth(path,body){const r=await fetch(AUTH_URL+path,{credentials:'include',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r}
 async function data(q,opt={}){const r=await fetch(DATA_URL+q,{...opt,headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json',...opt.headers}});if(!r.ok)throw new Error(r.status);return r}
-function labels(){const w=W[lang];$('em').placeholder=w[0];$('pw').placeholder=w[1];$('in').textContent=w[2];$('up').textContent=w[3];$('bye').textContent=w[4];$('out').hidden=!!user;$('on').hidden=!user;$('who').textContent=user?user.email:'';$('a').textContent=user?'👤 '+user.email.split('@')[0]:w[7]}
+function labels(){const w=W[lang];$('em').placeholder=w[0];$('pw').placeholder=w[1];$('in').textContent=w[2];$('up').textContent=w[3];$('bye').textContent=w[4];$('out').hidden=!!user;$('on').hidden=!user;$('who').textContent=user?user.email:'';$('dp').textContent=pend?w[9]:w[8];$('rq').textContent=w[10];$('pv').textContent=w[11];$('a').textContent=user?'👤 '+user.email.split('@')[0]:w[7]}
 async function refresh(){const r=await auth('/get-session'),s=await r.json();user=s&&s.user;jwt=r.headers.get('set-auth-jwt')||'';return user}
 async function load(){if(!await refresh())return;const [p]=await (await data('/progress?select=step,tawaf,saie')).json();if(p){i=p.step;c={t:p.tawaf,s:p.saie}}last=[i,c.t,c.s]+'';draw()}
 async function save(){const now=[i,c.t,c.s]+'';if(!user||now==last)return;last=now;try{await refresh();await data('/progress?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({step:i,tawaf:c.t,saie:c.s})})}catch(e){last='';$('msg').textContent=W[lang][6]}}
 async function enter(path){const email=$('em').value.trim(),password=$('pw').value;$('msg').textContent='';try{await auth(path,{email,password,name:email.split('@')[0]});$('pw').value='';await load();labels();$('acc').hidden=true}catch(e){$('msg').textContent=W[lang][5]}}
 if(AUTH_URL&&DATA_URL){$('a').hidden=false;$('a').onclick=()=>{$('acc').hidden=!$('acc').hidden};
+$('pv').href=PRIVACY||'#';$('rq').hidden=!CONTACT;
+$('dp').onclick=async()=>{if(!pend){pend=true;labels();return}pend=false;try{await refresh();await data('/progress?step=gte.0',{method:'DELETE'});i=0;c={t:0,s:0};last='';draw();$('msg').textContent=W[lang][12]}catch(e){$('msg').textContent=W[lang][5]}labels()};
+$('rq').onclick=()=>{location.href='mailto:'+CONTACT+'?subject='+encodeURIComponent('Umrah Simulator: account deletion')+'&body='+encodeURIComponent('Please delete my account: '+user.email)};
 $('in').onclick=()=>enter('/sign-in/email');$('up').onclick=()=>enter('/sign-up/email');
 $('bye').onclick=async()=>{try{await auth('/sign-out',{})}catch(e){$('msg').textContent=W[lang][5];return}user=null;jwt='';i=0;c={t:0,s:0};draw()};
 const base=draw;draw=()=>{base();labels();save()};
