@@ -8,7 +8,7 @@ on:
         required: true
         options: [dev, uat, prod]
       build_id:
-        description: Build ID (blank = latest successful build)
+        description: Build ID (required for uat and prod, blank = latest for dev)
         type: string
 permissions:
   contents: write
@@ -27,7 +27,13 @@ jobs:
           TARGET: ${{ inputs.environment }}
           INPUT_ID: ${{ inputs.build_id }}
         run: |
-          read -r ID RUN SHA <<< "$(gh run list --workflow build.yml --branch main --status success --limit 100 --json number,databaseId,headSha \
+          BRANCH=()
+          if [ "$TARGET" != dev ]; then
+            [ -n "$INPUT_ID" ] || { echo "Enter a build ID for $TARGET"; exit 1; }
+            BRANCH=(--branch main)
+          fi
+          [[ "$INPUT_ID" =~ ^[0-9]*$ ]] || { echo "Build ID must be a number"; exit 1; }
+          read -r ID RUN SHA <<< "$(gh run list --workflow build.yml "${BRANCH[@]}" --status success --limit 100 --json number,databaseId,headSha \
             --jq "[.[] | select(\"$INPUT_ID\" == \"\" or (.number|tostring) == \"$INPUT_ID\")][0] | \"\(.number) \(.databaseId) \(.headSha)\"")"
           [[ "$ID" =~ ^[0-9]+$ ]] || { echo "Build not found"; exit 1; }
           gh run download "$RUN" --name app --dir dist
