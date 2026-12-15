@@ -2,6 +2,7 @@ package my.umrah;
 
 import android.app.Activity;
 import android.graphics.Insets;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.CookieManager;
@@ -25,15 +26,31 @@ public class Main extends Activity {
     web.getSettings().setDomStorageEnabled(true);
     CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
     web.setWebViewClient(new WebViewClient() {
-      // Serve the bundled page as https://localhost, an origin Neon Auth can trust.
+      // Serve bundled files as https://localhost, an origin Neon Auth can trust.
       @Override
       public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
         if (!"localhost".equals(request.getUrl().getHost())) return null;
+        String name = String.valueOf(request.getUrl().getPath()).replaceFirst("^/", "");
+        if (name.isEmpty()) name = "index.html";
+        if (!name.matches("[A-Za-z0-9_.-]+")) return null;
         try {
-          return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
+          String type = name.endsWith(".js") ? "text/javascript" : "text/html";
+          return new WebResourceResponse(type, "UTF-8", getAssets().open(name));
         } catch (IOException e) {
           return null;
         }
+      }
+
+      // Links to other sites (privacy policy, mail) open outside the app.
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+        if ("localhost".equals(request.getUrl().getHost())) return false;
+        try {
+          startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+        } catch (RuntimeException e) {
+          // No app can open this link; ignore it.
+        }
+        return true;
       }
     });
     web.loadUrl("https://localhost/index.html");
