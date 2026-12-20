@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ms"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://*.neon.tech">
+<title>Konsol Agensi</title>
+<style>
+:root{--bg:#f3f6f5;--ink:#14231f;--card:#fff;--green:#0f6b52;--gold:#b8892b;--line:#cfdad6}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1a17;--ink:#e6efec;--card:#172723;--green:#52c2a0;--line:#2c4039}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:60rem;margin:auto;padding:1rem}h1{font-size:1.4rem}small{color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1rem;margin:1rem 0}
+input,select,button{font:inherit;padding:.5rem .7rem;border-radius:6px;border:1px solid var(--green);background:var(--bg);color:var(--ink)}
+button{background:var(--green);color:var(--bg);cursor:pointer}button.alt{background:none;color:var(--green)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.5rem;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}#msg{color:#c0392b}
+</style></head><body><main>
+<h1>Konsol Agensi <small id="env"></small></h1>
+<div id="login" class="card"><input id="em" type="email" placeholder="E-mel" autocomplete="username">
+<input id="pw" type="password" placeholder="Kata laluan" autocomplete="current-password"> <button id="in">Log masuk</button></div>
+<div id="app" hidden>
+<p><span id="who"></span> <button class="alt" id="out">Log keluar</button></p>
+<div class="card" id="staffcard" hidden><b>Kakitangan</b>
+<div class="scroll"><table><tbody id="staff"></tbody></table></div>
+<input id="semail" type="email" placeholder="E-mel akaun berdaftar"> <button id="sadd">Tambah mutawif</button></div>
+<div class="card"><b>Kumpulan baharu</b><br><input id="gname" maxlength="80" placeholder="Nama kumpulan"> <select id="gm" hidden></select> <button id="mk">Cipta</button></div>
+<div class="card"><select id="gsel"></select> <button class="alt" id="rf">Muat semula</button>
+<p>Kod untuk jemaah: <b id="code"></b></p>
+<div class="scroll"><table><thead><tr><th>Nama</th><th>E-mel</th><th>Langkah</th><th>Tawaf</th><th>Saie</th><th>Kemas kini</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" hidden>Belum ada ahli dalam kumpulan ini.</p></div></div>
+<p id="msg" role="status"></p>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const env=(new URLSearchParams(location.search).get('env')||'prod');
+const E=((window.CONSOLE_CONFIG||{})[env])||{},AUTH=E.auth||'',DATA=E.data||'';
+const STEPS=['Persediaan ihram','Niat di miqat','Tawaf','Selepas tawaf','Saie','Tahalul','Selesai'];
+let jwt='',user=null,groups=[],me=null,team=[];
+$('env').textContent=env=='prod'?'':'['+env+']';
+async function auth(path,body){const r=await fetch(AUTH+path,{credentials:'include',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r}
+async function refresh(){const r=await auth('/get-session'),s=await r.json();user=s&&s.user;jwt=r.headers.get('set-auth-jwt')||''}
+async function api(q,opt={}){await refresh();const r=await fetch(DATA+q,{...opt,headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json',...opt.headers}});if(!r.ok)throw new Error(r.status);return r.status==204?null:r.json()}
+function cell(tr,t){const td=document.createElement('td');td.textContent=t;tr.appendChild(td)}
+async function members(){const g=groups.find(x=>x.id==$('gsel').value);$('code').textContent=g?g.code:'';const rows=$('rows');rows.replaceChildren();if(!g){$('empty').hidden=true;return}
+const m=await api('/group_members?select=user_id,name,email&group_id=eq.'+encodeURIComponent(g.id)+'&order=joined_at'),p=await api('/progress?select=user_id,step,tawaf,saie,updated_at'),by={};p.forEach(x=>by[x.user_id]=x);
+$('empty').hidden=m.length>0;
+m.forEach(x=>{const q=by[x.user_id]||{},tr=document.createElement('tr');cell(tr,x.name||'');cell(tr,x.email||'');cell(tr,q.step==null?'Belum mula':STEPS[q.step]||'');cell(tr,q.step==null?'':q.tawaf+'/7');cell(tr,q.step==null?'':q.saie+'/7');cell(tr,q.updated_at?new Date(q.updated_at).toLocaleString('ms-MY'):'');rows.appendChild(tr)})}
+async function lists(keep){groups=await api('/groups?select=id,name,code,mutawif_id&order=created_at.desc');const s=$('gsel');s.replaceChildren();groups.forEach(g=>{const o=document.createElement('option'),m=team.find(t=>t.user_id==g.mutawif_id);o.value=g.id;o.textContent=g.name+(me.role=='admin'&&m?' ('+m.name+')':'');s.appendChild(o)});if(keep)s.value=keep;await members()}
+function staffUi(){$('staffcard').hidden=me.role!='admin';$('gm').hidden=me.role!='admin';const st=$('staff'),gm=$('gm');st.replaceChildren();gm.replaceChildren();team.forEach(t=>{const tr=document.createElement('tr');cell(tr,t.name);cell(tr,t.role=='admin'?'Pentadbir':'Mutawif');const td=document.createElement('td');if(t.user_id!=me.user_id){const b=document.createElement('button');b.className='alt';b.textContent='Buang';b.onclick=()=>removeStaff(t);td.appendChild(b)}tr.appendChild(td);st.appendChild(tr);const o=document.createElement('option');o.value=t.user_id;o.textContent=t.name;gm.appendChild(o)});gm.value=me.user_id}
+async function removeStaff(t){try{await api('/agency_staff?user_id=eq.'+encodeURIComponent(t.user_id),{method:'DELETE'});await load()}catch(e){$('msg').textContent='Gagal. Mutawif yang masih mempunyai kumpulan tidak boleh dibuang.'}}
+async function load(keep){team=await api('/agency_staff?select=user_id,name,role&order=name');me=team.find(t=>t.user_id==user.id);staffUi();await lists(keep)}
+async function start(){$('msg').textContent='';try{await refresh();if(!user){$('login').hidden=false;$('app').hidden=true;return}
+const ag=await api('/agencies?select=name');if(!ag.length){$('msg').textContent='Akaun ini bukan kakitangan agensi yang aktif. Hubungi pentadbir.';$('login').hidden=true;$('app').hidden=false;$('who').textContent=user.email;document.querySelectorAll('#app .card').forEach(c=>c.hidden=true);return}
+document.querySelectorAll('#app .card').forEach(c=>c.hidden=false);$('login').hidden=true;$('app').hidden=false;await load();$('who').textContent=ag[0].name+' · '+me.name+' ('+user.email+')'}catch(e){$('msg').textContent='Gagal. Semak internet dan cuba lagi.'}}
+$('in').onclick=async()=>{try{await auth('/sign-in/email',{email:$('em').value.trim(),password:$('pw').value});$('pw').value='';await start()}catch(e){$('msg').textContent='Log masuk gagal. Semak e-mel dan kata laluan.'}};
+$('out').onclick=async()=>{try{await auth('/sign-out',{})}catch(e){}user=null;jwt='';await start()};
+$('mk').onclick=async()=>{const name=$('gname').value.trim();if(!name)return;try{const body={name};if(me.role=='admin')body.mutawif_id=$('gm').value;const [g]=await api('/groups',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(body)});$('gname').value='';await lists(g.id)}catch(e){$('msg').textContent='Gagal mencipta kumpulan.'}};
+$('sadd').onclick=async()=>{const p_email=$('semail').value.trim();if(!p_email)return;try{await api('/rpc/add_staff',{method:'POST',body:JSON.stringify({p_email,p_role:'mutawif'})});$('semail').value='';$('msg').textContent='';await load()}catch(e){$('msg').textContent='Gagal. Pastikan e-mel itu sudah berdaftar dan belum menjadi kakitangan.'}};
+$('gsel').onchange=()=>members().catch(()=>{$('msg').textContent='Gagal memuat.'});$('rf').onclick=$('gsel').onchange;
+if(AUTH&&DATA)start();else $('msg').textContent='Konsol belum dikonfigurasi (config.js).';
+</script></body></html>
