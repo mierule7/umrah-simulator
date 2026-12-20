@@ -18,20 +18,35 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
         with: { gradle-version: '9.6.0' }
-      - name: Build signed APK and AAB
+      - name: Build one signed APK per environment (prod also AAB)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: umrah
+          DEV_AUTH_URL: ${{ vars.DEV_AUTH_URL }}
+          DEV_DATA_URL: ${{ vars.DEV_DATA_URL }}
+          UAT_AUTH_URL: ${{ vars.UAT_AUTH_URL }}
+          UAT_DATA_URL: ${{ vars.UAT_DATA_URL }}
+          PROD_AUTH_URL: ${{ vars.PROD_AUTH_URL }}
+          PROD_DATA_URL: ${{ vars.PROD_DATA_URL }}
         run: |
           export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER)) VERSION_NAME="0.3.$GITHUB_RUN_NUMBER"
-          gradle lintRelease assembleRelease bundleRelease
-          rm "$KEYSTORE_FILE"
           mkdir dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/umrah-simulator-build$GITHUB_RUN_NUMBER.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "dist/umrah-simulator-build$GITHUB_RUN_NUMBER.aab"
+          for E in dev uat prod; do
+            U=${E^^}
+            A=$(printenv "${U}_AUTH_URL"); D=$(printenv "${U}_DATA_URL")
+            [ -n "$A" ] && [ -n "$D" ] || { echo "Missing repository variables ${U}_AUTH_URL / ${U}_DATA_URL"; exit 1; }
+            sed -i -E "s|auth: '[^']*'|auth: '$A'|; s|data: '[^']*'|data: '$D'|" www/config.js
+            TASKS="assembleRelease"
+            [ "$E" = dev ] && TASKS="lintRelease assembleRelease"
+            [ "$E" = prod ] && TASKS="assembleRelease bundleRelease"
+            gradle $TASKS
+            cp app/build/outputs/apk/release/app-release.apk "dist/umrah-simulator-$E-build$GITHUB_RUN_NUMBER.apk"
+            [ "$E" = prod ] && cp app/build/outputs/bundle/release/app-release.aab "dist/umrah-simulator-prod-build$GITHUB_RUN_NUMBER.aab"
+          done
+          rm "$KEYSTORE_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: app, path: dist/, retention-days: 90, if-no-files-found: error }

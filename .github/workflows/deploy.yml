@@ -37,6 +37,9 @@ jobs:
             --jq "[.[] | select(\"$INPUT_ID\" == \"\" or (.number|tostring) == \"$INPUT_ID\")][0] | \"\(.number) \(.databaseId) \(.headSha)\"")"
           [[ "$ID" =~ ^[0-9]+$ ]] || { echo "Build not found"; exit 1; }
           gh run download "$RUN" --name app --dir dist
+          mkdir rel
+          cp dist/*-"$TARGET"-build"$ID".* rel/
+          ls rel
           FLAG=--prerelease
           if [ "$TARGET" = prod ]; then FLAG=--latest; fi
-          gh release create "$TARGET-build$ID" dist/* --target "$SHA" $FLAG --title "$TARGET - Build $ID" --generate-notes
+          gh release create "$TARGET-build$ID" rel/* --target "$SHA" $FLAG --title "$TARGET - Build $ID" --generate-notes
