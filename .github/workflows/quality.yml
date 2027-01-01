@@ -14,6 +14,6 @@ jobs:
       - run: node scripts/check.js
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+      - uses: gradle/actions/setup-gradle@1c69ac87f9c5ce976ebcc5b7c5d8e7e85dba8d46 # v6.5.0
         with: { gradle-version: '9.6.0' }
       - run: gradle lintDebug assembleDebug
